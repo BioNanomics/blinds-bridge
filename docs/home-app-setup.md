@@ -56,8 +56,9 @@ are your own; other people's Home screens do not change.
 
 ## Move it
 
-- **Tap** the tile: fully open, tap again: fully closed.
-- **Long-press** the tile for a slider, and drag to a position.
+- **Tap the icon** on the tile: fully open. Tap it again: fully closed.
+- **Tap the name** on the tile for a slider, and drag to a position. On older
+  iOS versions, long-press the tile instead.
 
 Each blind stops at **five positions**: closed, 25 %, 50 %, 75 % and open. The
 slider snaps to the nearest one; that is how the blinds themselves work.
