@@ -1,38 +1,81 @@
 # blinds-bridge
 
-Shows MechoNet blinds in the Apple Home app, with no Node-RED in between. It
-appears there as a bridge named **Blinds** with one window covering per blind,
-and talks to the blinds controller (MNI card) through a serial port:
+Control MechoNet blinds from the Apple Home app on an iPhone. This program runs on
+a Raspberry Pi and appears in the Home app as **Blinds**, with one tile per blind.
 
 ```
-iPhone Home app ──WiFi──> blinds-bridge (Pi) ──> serial port ──> MNI card ──> blinds
+iPhone ──WiFi──> blinds-bridge ──> serial port ──> remote-serial-pico-v2 ──WiFi──> Pico W ──> MNI card ──> blinds
+                 └──────────── on the Raspberry Pi ───────────┘
 ```
 
-The serial port is normally a virtual one from `remote-serial-pico-v2`, which
-carries it over WiFi to a Pico wired to the MNI card.
+## The repositories
+
+| Repository | What it does |
+| --- | --- |
+| [remote-serial-pico-v2](https://github.com/BioNanomics/remote-serial-pico-v2) | Connects the Pi to the MNI card over WiFi. **Set it up first** |
+| **blinds-bridge** (this one) | Shows the blinds in the Home app |
+| [lights-bridge](https://github.com/BioNanomics/lights-bridge) | The same for Wattstopper DLM lights. Optional; it can run on the same Pi |
+
+<details>
+<summary>Words used here</summary>
+
+- **Raspberry Pi (the Pi):** the small computer this program runs on.
+- **Pico W:** a small WiFi board wired to the MNI card.
+- **MNI card:** the MechoNet controller that moves the blinds. A computer controls it over RS-232.
+- **Serial port:** where this program sends its commands. `remote-serial-pico-v2`
+  makes one on the Pi for each Pico.
+
+</details>
+
+## Before you start
+
+- A Raspberry Pi with [remote-serial-pico-v2 installed](https://github.com/BioNanomics/remote-serial-pico-v2#part-1--set-up-the-raspberry-pi).
+- A Pico W [set up from that Pi](https://github.com/BioNanomics/remote-serial-pico-v2#part-2--load-the-software-onto-the-pico) and wired to the
+  MNI card through an RS-232 to TTL converter.
+- The Pico's port [named](https://github.com/BioNanomics/remote-serial-pico-v2#naming-your-serial-ports) `Blinds_pico`. Check that it
+  is connected with `remote-serial-pico status`.
+- An iPhone on the same WiFi network as the Pi.
+
+Only using blinds that are already set up? Read [Controlling the office blinds from your iPhone](docs/home-app-setup.md) instead.
 
 ## Install
 
-On the Pi, with [remote-serial-pico-v2](https://github.com/BioNanomics/remote-serial-pico-v2) already running:
+1. On the Pi, download it and run the installer. The first run creates the
+   settings file and does not start anything yet:
+   ```bash
+   git clone https://github.com/BioNanomics/blinds-bridge.git
+   cd blinds-bridge
+   sudo ./install.sh
+   ```
+2. Open the settings file:
+   ```bash
+   sudo nano /opt/blinds-bridge/config.yaml
+   ```
+   Set the port, and add one line per blind: the name to show, and the blind's number.
+   ```yaml
+   Port: /opt/remote-serial-pico/ports/Blinds_pico
+   Blind.Drew: 20
+   ```
+3. Run the installer again to start it, then check it:
+   ```bash
+   sudo ./install.sh
+   sudo ./install.sh doctor
+   ```
+4. [Pair it with the Home app](#pair-it-with-the-home-app).
 
-```bash
-git clone https://github.com/BioNanomics/blinds-bridge.git
-cd blinds-bridge
-sudo ./install.sh                                  # first run: creates the config
-sudo nano /opt/blinds-bridge/config.yaml
-sudo ./install.sh                                  # starts the service
-sudo ./install.sh doctor                           # checks it
-```
+`Port:` is the only link to `remote-serial-pico-v2`; any serial port wired to the
+MNI card works. The other settings are explained in
+[config.example.yaml](config.example.yaml). Nothing else may use the port at the
+same time, so stop an older Node-RED flow first.
 
-`Port:` in the config is the only link to `remote-serial-pico-v2`: any serial
-port wired to the MNI card works. All settings are explained in
-[config.example.yaml](config.example.yaml). To update, `git pull` and run
-`sudo ./install.sh` again. `sudo ./install.sh uninstall` removes the service and
-keeps the config and the pairing.
+**Update:** `git pull`, then `sudo ./install.sh`. **Remove:** `sudo ./install.sh
+uninstall`, which keeps the settings and the pairing.
 
 ## Move from the bridge inside remote-serial-pico-v2
 
-A Pi that ran the blinds bridge from `remote-serial-pico-v2` PR #3 can keep its
+New installations can skip this section.
+
+A Pi that ran the blinds bridge from [`remote-serial-pico-v2` PR #3](https://github.com/BioNanomics/remote-serial-pico-v2/pull/3) can keep its
 pairing, rooms and names. Both use the service name `blinds-bridge`, so this
 installer takes the old service over.
 
@@ -144,4 +187,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 bash test/install/run.sh      # the installer, in a container; needs Docker
 ```
 
-This code started in `remote-serial-pico-v2` (PR #3) and has its history there.
+## Background
+
+This code started in [remote-serial-pico-v2 PR #3](https://github.com/BioNanomics/remote-serial-pico-v2/pull/3) and has its
+earlier history there. It replaces the blinds part of
+[node-red-bridge](https://github.com/BioNanomics/node-red-bridge), Raj's Node-RED
+flow, whose repository also has the [MechoNet manual](https://github.com/BioNanomics/node-red-bridge/blob/main/docs/Mecho_Shade_Serial_Protocol.pdf).
