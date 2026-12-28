@@ -170,6 +170,15 @@ hour unless the commands are repeated. If that happens, set
 last level every 50 minutes. It is off by default because the bench has not
 shown the roll-up.
 
+## Test status
+
+**Home app: tested and working** on an iPhone, with a simulated MNI card:
+pairing, opening and closing, and the slider moving to the nearest of the five
+positions.
+
+**Real blinds: not tested yet from this repository.** The earlier version in
+`remote-serial-pico-v2` PR #3 has moved real blinds.
+
 ## Security
 
 - The pairing file (`/var/lib/blinds-bridge/blinds-bridge.state`) holds the bridge's
