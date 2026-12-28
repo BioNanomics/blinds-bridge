@@ -1,0 +1,20 @@
+# blinds-bridge configuration: flat `key: value` lines.
+# install.sh copies this to /opt/blinds-bridge/config.yaml once and never
+# overwrites it. After an edit: sudo ./install.sh
+
+# The serial port of the MNI card. remote-serial-pico-v2 puts one here per
+# board, under the board's name in its serial map (or its serial number).
+Port: /opt/remote-serial-pico/ports/Blinds_pico
+
+# One line per blind: the name the Home app shows, and the blind's number on
+# the MNI card. The Home app remembers a blind by its number, so lines can be
+# reordered or renamed.
+# Blind.Drew: 20
+# Blind.Conference East: 04
+
+# Optional: the HomeKit port (the lights bridge uses 51827), how long a blind
+# takes to move (the Home app shows it moving for that long), and minutes
+# between resending every blind's level (0: never).
+# HomeKitPort: 51826
+# TravelSeconds: 20
+# RefreshMinutes: 0
