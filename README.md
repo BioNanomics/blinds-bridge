@@ -3,6 +3,11 @@
 Control MechoNet blinds from the Apple Home app on an iPhone. This program runs on
 a Raspberry Pi and appears in the Home app as **Blinds**, with one tile per blind.
 
+This repository is only the blinds program. Carrying its commands over WiFi to the
+blinds controller is the job of `remote-serial-pico-v2`, which you install first.
+
+Read the [known issues](#known-issues) before you rely on it.
+
 ```
 iPhone ──WiFi──> blinds-bridge ──> serial port ──> remote-serial-pico-v2 ──WiFi──> Pico W ──> MNI card ──> blinds
                  └──────────── on the Raspberry Pi ───────────┘
@@ -32,11 +37,29 @@ iPhone ──WiFi──> blinds-bridge ──> serial port ──> remote-serial
 - A Raspberry Pi with [remote-serial-pico-v2 installed](https://github.com/BioNanomics/remote-serial-pico-v2#part-1--set-up-the-raspberry-pi).
 - A Pico W [set up from that Pi](https://github.com/BioNanomics/remote-serial-pico-v2#part-2--load-the-software-onto-the-pico) and wired to the
   MNI card through an RS-232 to TTL converter.
+  See [Wiring](#wiring).
 - The Pico's port [named](https://github.com/BioNanomics/remote-serial-pico-v2#naming-your-serial-ports) `Blinds_pico`. Check that it
   is connected with `remote-serial-pico status`.
 - An iPhone on the same WiFi network as the Pi.
 
 Only using blinds that are already set up? Read [Controlling the office blinds from your iPhone](docs/home-app-setup.md) instead.
+
+## Wiring
+
+Between the Pico W and the RS-232 to TTL converter:
+
+| Pico W | Converter |
+| --- | --- |
+| GP4 (sends) | RXD |
+| GP5 (receives) | TXD |
+| GND | GND |
+| 3.3 V | VCC |
+
+Sending goes to receiving, so the two data wires cross. This was confirmed on the lights Pico
+(2026-12-29), not separately on the blinds Pico. The older diagram in
+`remote-serial-pico-v2` (`img/2.jpg`) shows TX to TX and RX to RX; do not follow it.
+The converter's serial plug goes to the MNI card. Never wire RS-232 straight to the
+Pico: its pins are 3.3 V.
 
 ## Install
 
@@ -56,10 +79,19 @@ Only using blinds that are already set up? Read [Controlling the office blinds f
    Port: /opt/remote-serial-pico/ports/Blinds_pico
    Blind.Drew: 20
    ```
+   Not sure of the numbers? See [Find the blind numbers](#find-the-blind-numbers).
 3. Run the installer again to start it, then check it:
    ```bash
    sudo ./install.sh
    sudo ./install.sh doctor
+   ```
+   A good result looks like this:
+   ```
+   OK    HAP-python 6.0.1
+   OK    config /opt/blinds-bridge/config.yaml
+   OK    port /opt/remote-serial-pico/ports/Blinds_pico
+   OK    service running
+   OK    pairing file private
    ```
 4. [Pair it with the Home app](#pair-it-with-the-home-app).
 
@@ -71,6 +103,13 @@ same time, so stop an older Node-RED flow first.
 **Update:** `git pull`, then `sudo ./install.sh`. **Remove:** `sudo ./install.sh
 uninstall`, which keeps the settings and the pairing.
 
+## Find the blind numbers
+
+Each blind has a number, set when the MechoNet system was installed. The MNI card does not
+answer, so the bridge cannot look the numbers up. Use the installer's list or
+the old Node-RED flow. To check one, add it to `config.yaml` with any name, move it
+in the Home app and see which blind moves. Then correct the name.
+
 ## Move from the bridge inside remote-serial-pico-v2
 
 New installations can skip this section.
@@ -78,6 +117,16 @@ New installations can skip this section.
 A Pi that ran the blinds bridge from [`remote-serial-pico-v2` PR #3](https://github.com/BioNanomics/remote-serial-pico-v2/pull/3) can keep its
 pairing, rooms and names. Both use the service name `blinds-bridge`, so this
 installer takes the old service over.
+
+Save the old service file first, for the way back:
+
+```bash
+mkdir -m 700 ~/blinds-backup
+sudo cp -p /etc/systemd/system/blinds-bridge.service /opt/remote-serial-pico/data/blinds-bridge.state /opt/remote-serial-pico/data/blinds-positions.json ~/blinds-backup/
+sudo ls -l ~/blinds-backup
+```
+
+Then move over:
 
 ```bash
 sudo ./install.sh                                  # creates user, folders and config
@@ -96,6 +145,17 @@ install `remote-serial-pico` from a version without the bridge: the PR #3
 version removes any service named `blinds-bridge` when `BlindsBoard` is gone,
 and takes it back when it is not.
 
+**The way back**, as long as those lines and the old version are still there:
+
+```bash
+sudo systemctl stop blinds-bridge.service
+sudo cp -p ~/blinds-backup/blinds-bridge.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start blinds-bridge.service
+```
+
+This move has not been done on a real Pi yet. The same steps worked for the lights.
+
 ## Pair it with the Home app
 
 Pair it straight after installing. Until it is paired, anyone on the network who
@@ -110,6 +170,16 @@ has the setup code can add it.
    accessory) → enter the setup code.
 3. The person pairing must be allowed to add accessories to that Home (its owner
    or an admin).
+
+**No setup code in the log?** The code is printed only when the bridge starts, and
+the Pi drops old log lines. While the bridge is not paired yet, restart it and
+it prints a new code; the old one stops working:
+
+```bash
+sudo systemctl restart blinds-bridge.service
+```
+
+A bridge that is already paired prints no code and needs none.
 
 Once paired, the bridge accepts no new pairing; everyone in the Home sees the
 blinds through it. For the people who use the blinds (inviting them, finding
@@ -145,7 +215,8 @@ A Home app position goes to the nearest level (0 % DN, 25 % G3, 50 % G2,
 Only **"A"** commands: on the bench (2026-12-17) a blind that had been sent an
 "A" command ignored "B" commands afterwards, so mixing the two leaves blinds
 that do not respond. Anything else that sends commands to these blinds should
-use "A" as well.
+use "A" as well. On 2026-12-29 one blind did obey a single "B" close, so this is
+not fully understood; see [Blinds moving on their own](#blinds-moving-on-their-own).
 
 The MNI card sends no reply to either form, so the bridge cannot read where a
 blind is. It shows each blind at the level it was last sent (kept across
@@ -157,18 +228,59 @@ a wall switch is not seen.
 | What you see | What it means |
 |---|---|
 | **Blinds** does not appear under More options | The iPhone is not on the Pi's network, or the bridge is not running: `systemctl status blinds-bridge.service`. Networks that block multicast (mDNS) between devices hide it too |
-| A blind shows **No Response** after a move | The bridge could not open the board's port: the Pico is not connected. `remote-serial-pico status`, then `sudo journalctl -u blinds-bridge.service -n 30` |
-| The Home app shows a blind moved, the blind did not | The command went out but the card ignored it: check the blind number, and that nothing sent it "B" commands. `grep "command to" /opt/remote-serial-pico/data/ptyserver.log` shows every command |
+| A blind shows **No Response** after a move | The bridge could not open the port: `remote-serial-pico-v2` is not running, or the Pico has not connected since it started. `remote-serial-pico status`, then `sudo journalctl -u blinds-bridge.service -n 30` |
+| The Home app shows a blind moved, the blind did not | The Pico may be offline, see [known issues](#known-issues). Otherwise the command went out but the card ignored it: check the blind number, and that nothing sent it "B" commands. `grep "command to" /opt/remote-serial-pico/data/ptyserver.log` shows every command |
 | Every blind shows closed after installing | Expected: the bridge has not sent them anything yet |
+| No setup code in the log | See [Pair it with the Home app](#pair-it-with-the-home-app) |
 | Need to pair again (lost the Home, new phone owner) | Remove **Blinds** from the Home app, then on the Pi: `sudo systemctl stop blinds-bridge.service`, delete `blinds-bridge.state` in `/var/lib/blinds-bridge`, start it again and pair with the new setup code from the journal |
 
-## Blinds rolling up on their own
+## Known issues
+
+- **Open: a move is shown as done while the Pico is offline.** The port stays open when the
+  Pico loses its connection, and commands written to it are lost. The Home app then
+  shows the blind as moved although it did not. `lights-bridge` had the same bug and
+  solves it by waiting for the controller's answer, but the MNI card does not
+  answer, so this bridge needs another way to notice. Until then, check with
+  `remote-serial-pico status`. After a power loss, `remote-serial-pico status` can still say "connected" for a while: on 2026-12-29 it took more than 15 minutes.
+- **Open: a blind can move on its own**, see below.
+
+## Blinds moving on their own
 
 Mecho support told Raj (2024) that blinds driven by "A" commands roll up every
-hour unless the commands are repeated. If that happens, set
-`RefreshMinutes: 50` and restart the bridge: it then resends every blind's
-last level every 50 minutes. It is off by default because the bench has not
-shown the roll-up.
+hour unless the commands are repeated.
+
+**Seen on 2026-12-29:** Drew (20) opened by itself about an hour after a close.
+
+**The idea being tested:** about 65 minutes after an "A" command, a blind goes back to the
+level of its last "B" command. If so, one "B" close would make "closed" the level it
+goes back to.
+
+**The test, the same day:**
+
+| Time | Sent to Drew |
+| --- | --- |
+| 17:09:30 | `#255.20.255.B=DN`, one "B" close, sent directly and not by this bridge. Drew closed |
+| 17:10:37 to 17:10:56 | "A" commands from the Home app: to half open, then closed (`A=DN`) |
+| after that | nothing |
+
+**Result so far:** Drew was still closed at 18:43, about 90 minutes after the last "A"
+command. That fits the idea, but it is one test with one blind, so it is not proven. Still
+to do: repeat it, over a longer time and with other blinds.
+
+The bridge itself still sends only "A" commands. If blinds move on their own, `RefreshMinutes: 50`
+makes it resend every blind's last level every 50 minutes (restart the bridge after
+setting it). It is off by default, and has not been tested on the real blinds.
+
+## Check it on the real blinds
+
+After an install or an update:
+
+1. `sudo ./install.sh doctor` shows only `OK`.
+2. The tiles show the right names.
+3. Move each blind in the Home app: open, closed and half open. The real blind follows.
+4. `sudo systemctl restart blinds-bridge.service`. The tiles come back with the same
+   positions, without pairing again.
+5. Close a blind, leave it alone, and look again after two hours. It should still be closed.
 
 ## Test status
 
@@ -176,8 +288,8 @@ shown the roll-up.
 pairing, opening and closing, and the slider moving to the nearest of the five
 positions.
 
-**Real blinds: not tested yet from this repository.** The earlier version in
-`remote-serial-pico-v2` PR #3 has moved real blinds.
+**Real blinds: not tested yet from this repository.** The office Pi still runs the earlier
+version from `remote-serial-pico-v2` PR #3 (2026-12-29). That version moves the real blinds.
 
 ## Security
 
