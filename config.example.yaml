@@ -18,3 +18,14 @@ Port: /opt/remote-serial-pico/ports/Blinds_pico
 # HomeKitPort: 51826
 # TravelSeconds: 20
 # RefreshMinutes: 0
+
+# Optional: the web UI, a page on a phone for the blinds of one workplace. It is off
+# without WebPort. WebCert and WebKey encrypt it (HTTPS); without them it can only be
+# opened on this computer. See "Web UI" in README.md, also for setting the login.
+# WebPort: 8444
+# WebCert: /opt/blinds-bridge/web.crt
+# WebKey: /opt/blinds-bridge/web.key
+# How long a sign-in lasts:
+# WebSignInHours: 12
+# One line per workplace (a-z, 0-9 and "-"): its blinds, in the order to show them.
+# Workplace.desk-1: Drew, Conference East

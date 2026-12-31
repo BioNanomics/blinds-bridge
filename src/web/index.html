@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Blinds</title>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Blinds</h1>
+    <button id="logout" type="button" hidden>Sign out</button>
+  </header>
+  <p id="message" role="alert" hidden></p>
+  <form id="login" hidden>
+    <label>Username
+      <input id="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    </label>
+    <label>Password
+      <input id="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="note" hidden>The blinds do not answer, so this page shows what was last sent. If a blind did not move, look at
+    the blind and try again.</p>
+  <ul id="blinds" hidden></ul>
+  <noscript>This page needs JavaScript.</noscript>
+</main>
+<template id="blind">
+  <li>
+    <div class="top"><strong class="name"></strong><span class="sent"></span></div>
+    <div class="levels" role="group"></div>
+  </li>
+</template>
+</body>
+</html>

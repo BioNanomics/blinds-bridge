@@ -25,6 +25,7 @@ Configuration lives in config.yaml (flat `key: value`, read by bridge_config):
     StateFile: /var/lib/blinds-bridge/blinds-bridge.state   # optional
     TravelSeconds: 20                   # optional, time a blind takes to move
     RefreshMinutes: 0                   # optional, resend each blind's level
+    WebPort: 8444                       # optional: the web UI, see web_ui.py
 
 Run:  python blinds_bridge.py --config config.yaml
 The first start prints the setup code to type into the Home app.
@@ -40,6 +41,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bridge_config  # noqa: E402
+import web_ui  # noqa: E402
 
 log = logging.getLogger('blinds_bridge')
 
@@ -86,6 +88,13 @@ def command(number, level):
     return f'#255.{blind_number(number)}.255.A={level}\r'.encode('ascii')
 
 
+def whole_number(cfg, key, default, low, high):
+    value = cfg.get(key, default)
+    if isinstance(value, bool) or not str(value).isdigit() or not low <= int(value) <= high:
+        raise ValueError(f'{key}: must be a whole number from {low} to {high}, got {value!r}')
+    return int(value)
+
+
 def bridge_settings(cfg):
     """Pull the bridge's settings out of a parsed config.yaml.
 
@@ -118,6 +127,44 @@ def bridge_settings(cfg):
         'positions_file': os.path.join(os.path.dirname(state_file), 'blinds-positions.json'),
         'travel_s': max(0, int(cfg.get('TravelSeconds', 20))),
         'refresh_min': max(0, int(cfg.get('RefreshMinutes', 0))),
+        'web': web_settings(cfg, blinds, os.path.dirname(state_file)),
+    }
+
+
+def web_settings(cfg, blinds, state_dir):
+    """The settings of the web UI, or None without WebPort."""
+    workplaces = {}
+    by_name = dict(blinds)
+    for key, value in cfg.items():
+        if not key.startswith('Workplace.'):
+            continue
+        workplace = key[len('Workplace.'):].strip()
+        if not web_ui.WORKPLACE.fullmatch(workplace):
+            raise ValueError(f'{key}: a workplace name has only a-z, 0-9 and "-", 40 at most')
+        names = [name.strip() for name in str(value).split(',')]
+        for name in names:
+            if name not in by_name:
+                raise ValueError(f'{key}: there is no blind {name!r}; the blinds are {", ".join(by_name)}')
+        if len(set(names)) < len(names):
+            raise ValueError(f'{key}: a blind is listed twice')
+        workplaces[workplace] = [(name, by_name[name]) for name in names]
+    if 'WebPort' not in cfg:
+        return None
+    port = whole_number(cfg, 'WebPort', None, 1024, 65535)
+    if port == whole_number(cfg, 'HomeKitPort', 51826, 1, 65535):
+        raise ValueError('WebPort: is the same as HomeKitPort')
+    if not workplaces:
+        raise ValueError('WebPort: needs a workplace: add a line like  Workplace.desk-1: Drew')
+    cert, key = cfg.get('WebCert'), cfg.get('WebKey')
+    if bool(cert) != bool(key):
+        raise ValueError('WebCert and WebKey: set both, or neither')
+    return {
+        'port': port,
+        'cert': str(cert) if cert else None,
+        'key': str(key) if key else None,
+        'hours': whole_number(cfg, 'WebSignInHours', 12, 1, 720),
+        'workplaces': workplaces,
+        'logins_file': os.path.join(state_dir, 'web-logins.json'),
     }
 
 
@@ -192,6 +239,7 @@ def build_driver(settings, line, positions):
             self.number = number
             self.arrival = None
             self.last_sent = (None, 0.0)   # (level, time.monotonic())
+            self.turn = threading.Lock()   # the Home app and the web UI, one at a time
             position = LEVEL_POSITION[positions.get(number)]
             self.set_info_service(manufacturer='MechoShade (MechoNet)', model='MNI blind',
                                   serial_number=f'blind-{number}')
@@ -204,32 +252,37 @@ def build_driver(settings, line, positions):
             self.target.set_value(position, should_notify=False)
             self.state.set_value(STOPPED, should_notify=False)
 
-        def move(self, value):
-            level = nearest_level(value)
-            position = LEVEL_POSITION[level]
-            last_level, last_time = self.last_sent
-            if level == last_level and time.monotonic() - last_time < REPEAT_WINDOW_S:
-                if position != value:
+        def move(self, value, who='Home app', repeat=False):
+            """Send the blind to the level nearest to a position (0-100).
+
+            repeat: send it even if the blind was sent the same level just now.
+            """
+            with self.turn:
+                level = nearest_level(value)
+                position = LEVEL_POSITION[level]
+                last_level, last_time = self.last_sent
+                if not repeat and level == last_level and time.monotonic() - last_time < REPEAT_WINDOW_S:
+                    if self.target.get_value() != position:
+                        self.target.set_value(position)
+                    return
+                try:
+                    line.send(command(self.number, level))
+                except OSError as e:
+                    log.error('%s: blind %s (%s): could not reach the board at %s: %s', who,
+                              self.display_name, self.number, line.path, e)
+                    raise   # the Home app shows the blind as not responding
+                self.last_sent = (level, time.monotonic())
+                log.info('%s: blind %s (%s) -> %s', who, self.display_name, self.number, level)
+                positions.set(self.number, level)
+                if self.target.get_value() != position:
                     self.target.set_value(position)
-                return
-            try:
-                line.send(command(self.number, level))
-            except OSError as e:
-                log.error('blind %s (%s): could not reach the board at %s: %s', self.display_name,
-                          self.number, line.path, e)
-                raise   # the Home app shows the blind as not responding
-            self.last_sent = (level, time.monotonic())
-            log.info('blind %s (%s) -> %s', self.display_name, self.number, level)
-            positions.set(self.number, level)
-            if position != value:
-                self.target.set_value(position)
-            now = self.current.get_value()
-            self.state.set_value(STOPPED if now == position else (OPENING if position > now else CLOSING))
-            if self.arrival:
-                self.arrival.cancel()
-            self.arrival = threading.Timer(settings['travel_s'], self.arrived, args=(position,))
-            self.arrival.daemon = True
-            self.arrival.start()
+                now = self.current.get_value()
+                self.state.set_value(STOPPED if now == position else (OPENING if position > now else CLOSING))
+                if self.arrival:
+                    self.arrival.cancel()
+                self.arrival = threading.Timer(settings['travel_s'], self.arrived, args=(position,))
+                self.arrival.daemon = True
+                self.arrival.start()
 
         def arrived(self, position):
             self.current.set_value(position)
@@ -245,6 +298,30 @@ def build_driver(settings, line, positions):
         blinds.append(blind)
     driver.add_accessory(bridge)
     return driver, blinds
+
+
+class WebBlinds:
+    """What the web UI can do with the blinds. It moves them the same way as the Home app."""
+
+    def __init__(self, line, blinds, positions):
+        self.line = line
+        self.positions = positions
+        self.by_number = {blind.number: blind for blind in blinds}
+
+    def port_is_there(self):
+        """False when PtyServer is not running. A Pico that is offline is not noticed: its
+        port stays, and what is written to it is lost."""
+        return os.path.exists(self.line.path)
+
+    def last_sent(self, number):
+        """The level a blind was last sent, None if it was never sent one."""
+        return self.positions.get(number, None)
+
+    def move(self, number, level, who):
+        """Raises OSError when the command could not be written.
+
+        A second tap is no slider drag: the blind did not move, so it is sent again."""
+        self.by_number[number].move(LEVEL_POSITION[level], who, repeat=True)
 
 
 def refresh_loop(settings, line, positions, stop):
@@ -268,6 +345,8 @@ def main(argv=None):
     ap.add_argument('--config', default='/opt/blinds-bridge/config.yaml')
     ap.add_argument('--check', action='store_true',
                     help='check the config, print the serial port it names, and exit')
+    ap.add_argument('--set-login', metavar='WORKPLACE',
+                    help='ask for the username and password of a workplace in the web UI, and exit')
     args = ap.parse_args(argv)
     try:
         settings = bridge_settings(bridge_config.load(args.config))
@@ -277,9 +356,11 @@ def main(argv=None):
     if args.check:
         print(settings['port'])
         return 0
+    if args.set_login:
+        return web_ui.set_login(settings['web'], args.set_login)
     line = SerialLine(settings['port'])
     positions = Positions(settings['positions_file'])
-    driver, _ = build_driver(settings, line, positions)
+    driver, blinds = build_driver(settings, line, positions)
     log.info('bridge for %d blind(s) on %s, HomeKit port %d', len(settings['blinds']),
              settings['port'], settings['hap_port'])
     if not driver.state.paired:
@@ -287,9 +368,13 @@ def main(argv=None):
                  'setup code %s', driver.state.pincode.decode())
     stop = threading.Event()
     threading.Thread(target=refresh_loop, args=(settings, line, positions, stop), daemon=True).start()
+    web = web_ui.start(settings['web'], WebBlinds(line, blinds, positions))
     signal.signal(signal.SIGTERM, driver.signal_handler)
     driver.start()
     stop.set()
+    if web:
+        web.shutdown()
+        web.server_close()
     return 0
 
 
