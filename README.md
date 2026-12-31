@@ -1,7 +1,8 @@
 # blinds-bridge
 
 Control MechoNet blinds from the Apple Home app on an iPhone. This program runs on
-a Raspberry Pi and appears in the Home app as **Blinds**, with one tile per blind.
+a Raspberry Pi and appears in the Home app as **Blinds**, with one tile per blind. It can also
+serve a [web page](#web-ui) that controls the blinds of one workplace.
 
 This repository is only the blinds program. Carrying its commands over WiFi to the
 blinds controller is the job of `remote-serial-pico-v2`, which you install first.
@@ -369,9 +370,9 @@ positions.
 
 **Still open on the real blinds:**
 
-- 75 % and 25 %, Down from the web page, and the other 18 blinds.
+- 75 % and 25 %, Down from the web page, and the other 18 blinds: the log has no such command.
 - Whether the Home app and the web page show the same after a change in one of them.
-- The web page on a phone.
+- The web page on a phone: the only sign-in in the log of 2026-12-31 came from the Mac.
 - A restart of the service, and `RefreshMinutes`.
 
 ## Security
