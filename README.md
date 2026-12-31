@@ -223,6 +223,69 @@ blind is. It shows each blind at the level it was last sent (kept across
 restarts in `blinds-positions.json` next to the pairing file). A blind moved by
 a wall switch is not seen.
 
+## Web UI
+
+A page on a phone that controls the blinds of one workplace, without the Home app. Each blind has five
+buttons: Up, 75 %, 50 %, 25 % and Down. It is off until you set it up, and has been **tested with simulated blinds only**.
+You can [try it that way](#try-the-web-ui) on your own computer.
+
+Each workplace has one username and password, shared by whoever works there, and its own list of blinds.
+
+1. Make a certificate, so that the password is encrypted on the WiFi. Replace `NAME` with the name of the Pi:
+   ```bash
+   sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=NAME.local" \
+     -addext "subjectAltName=DNS:NAME.local" \
+     -keyout /opt/blinds-bridge/web.key -out /opt/blinds-bridge/web.crt
+   sudo chown root:blinds-bridge /opt/blinds-bridge/web.key
+   sudo chmod 640 /opt/blinds-bridge/web.key
+   ```
+   Phones warn about a certificate made like this, because nobody they know has signed it. One from a
+   certificate authority that the phones trust gives no warning.
+2. Add to `/opt/blinds-bridge/config.yaml`:
+   ```yaml
+   WebPort: 8444
+   WebCert: /opt/blinds-bridge/web.crt
+   WebKey: /opt/blinds-bridge/web.key
+   Workplace.desk-1: Drew, Conference East
+   ```
+   The names are those of the `Blind.` lines, in the order to show them. One line per workplace.
+3. Start it, then choose the username and password. Setting them again later replaces them, at
+   once, and signs everybody out at that workplace:
+   ```bash
+   sudo ./install.sh
+   sudo ./install.sh login desk-1
+   sudo ./install.sh doctor
+   ```
+4. Make a QR code of the address `https://NAME.local:8444/w/desk-1`, for example with
+   `qrencode -o desk-1.png "https://NAME.local:8444/w/desk-1"`, and put it at the workplace. The code holds
+   only the address, no password.
+
+How it behaves:
+
+- **It shows what was last sent, not where the blind is.** The MNI card never answers. A blind moved at the wall is
+  not seen, and while the Pico is offline a command is lost without an error (see [Known issues](#known-issues)). The
+  page tells people to look at the blind.
+- If the port is not there, it says **Not connected**, and a command that could not be written is an error.
+- It is part of the bridge, because only one program can use the blinds port. The Home app and the web UI
+  take turns, and each shows what the other sent last.
+- Every request is checked on the Pi: is it signed in, and is the blind one of that workplace.
+- A sign-in lasts 12 hours (`WebSignInHours`), also after the person has left the workplace, as long as the phone can
+  still reach the Pi. A restart of the bridge signs everybody out.
+- After 5 wrong tries from one device, or 30 at one workplace, signing in is refused until 15 minutes after the
+  first of them. That includes the right password. Whoever is signed in already is not affected.
+- If it cannot start, for example because of the certificate, the Home app bridge runs without it and the log says why.
+
+### Try the web UI
+
+This needs no Pi, no blinds and no iPhone. One command sets it up, asks you to choose a login, starts simulated
+blinds and the bridge, and opens the page:
+
+```bash
+bash test/try-web-ui.sh
+```
+
+It shows what each simulated blind does, and tells you what to type to unplug the Pico. Control-C stops everything.
+
 ## Troubleshooting
 
 | What you see | What it means |
@@ -299,6 +362,9 @@ version from `remote-serial-pico-v2` PR #3 (2026-12-29). That version moves the 
   except `/var/lib/blinds-bridge`. It joins the group that owns the serial port.
 - It listens on TCP 51826 for the Home app; HomeKit encrypts and authenticates
   that traffic itself.
+- The web UI, if it is set up, listens on `WebPort`: encrypted with HTTPS, or without a certificate only on the
+  computer itself. Passwords are kept only as salted scrypt hashes, in `/var/lib/blinds-bridge/web-logins.json`
+  (0600; `doctor` checks). Anyone who has a workplace's password can use it from anywhere on the network.
 
 ## Development
 

@@ -1,27 +1,31 @@
-# Plan: a web UI to control the blinds
+# Web UI to control the blinds
 
-**Status: plan only.** Nothing is built yet. The sign-in details are still to be decided.
+**Status: first version built, tested with simulated blinds only.** How to set it up and how it behaves is in the
+[README](../README.md#web-ui).
 
 ## The idea
 
-1. A person at a workplace scans a code there, and the UI opens.
-2. They sign in with a username and password. Only someone who is signed in can use the UI.
-3. They can then control only the blinds in front of them: up and down.
+1. A person at a workplace scans a code there, and the UI opens on their phone.
+2. They sign in with the username and password of that workplace.
+3. They can then control only the blinds of that workplace.
 
-## Two parts, one UI
+## Decided
 
-The plan is one UI for both the lights and the blinds. This repository covers the blinds part. The lights part is in [lights-bridge](https://github.com/BioNanomics/lights-bridge).
+- One login per workplace, not per person.
 
-It builds on [PR 1](https://github.com/BioNanomics/blinds-bridge/pull/1), which is not merged yet.
+## Built this way, to be confirmed
 
-## Open questions
+- Each blind has a button for each of its five levels: Up, 75 %, 50 %, 25 % and Down.
+- The page says what was last sent, because the blinds do not report back.
+- It looks and signs in like the [lights part](https://github.com/BioNanomics/lights-bridge).
+- It runs on the Pi, inside the bridge for the Home app: only one program can use the blinds port.
 
-To be decided before the work starts:
+## Still open
 
-1. Sign-in: does each person get their own username and password, or does each workplace have one? Who creates them, and where are they kept?
-2. Which blinds belong to which workplace, and who sets that up?
-3. How long does someone stay signed in, and can they still control the blinds after they have left the workplace?
-4. Where does the shared UI run, and which repository holds the part that both use?
-5. What do up and down do for the blinds: all the way, or one level at a time? Is a stop needed?
-6. Only one program can use the blinds port at a time, and the bridge for the Home app already does. How do changes from the UI get to the blinds?
-7. The blinds do not report back whether they moved. What should the UI show after a tap?
+1. Which blinds belong to which workplace. It is a setting in `config.yaml`.
+2. Whether a sign-in is wanted at all. An [earlier proposal](proposal-homebridge-mechonet.md) for the blinds had none: the
+   code itself held a key for the room.
+3. Lights and blinds are two pages with two logins for now. Where one shared UI runs, and which repository holds it.
+4. A stop button. The bridge knows no command for it.
+5. The certificate, the address in the code, how long a sign-in lasts, and who chooses the passwords: the same
+   questions as for the lights.
