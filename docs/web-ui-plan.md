@@ -1,7 +1,8 @@
 # Web UI to control the blinds
 
-**Status: first version built, tested with simulated blinds only.** How to set it up and how it behaves is in the
-[README](../README.md#web-ui).
+**Status: first version built. On 2026-12-31 Up and 50 % worked with real blinds, from a browser on a Mac. Not tried
+on a phone yet.** How to set it up and how it behaves is in the [README](../README.md#web-ui), and what was tested in
+its [Test status](../README.md#test-status).
 
 ## The idea
 

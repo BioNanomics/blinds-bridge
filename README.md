@@ -129,13 +129,17 @@ sudo ls -l ~/blinds-backup
 Then move over:
 
 ```bash
-sudo ./install.sh                                  # creates user, folders and config
+sudo ./install.sh                                  # creates user, folders and config; the old bridge keeps running
 sudo nano /opt/blinds-bridge/config.yaml           # copy the Blind. lines; set Port:
 sudo systemctl stop blinds-bridge.service
 cd /opt/remote-serial-pico/data
 sudo install -o blinds-bridge -g blinds-bridge -m 600 blinds-bridge.state blinds-positions.json /var/lib/blinds-bridge/
 cd - && sudo ./install.sh && sudo ./install.sh doctor
 ```
+
+The first `install.sh` says that the config lists no blinds and that it did not start. That
+is expected: the new config is still empty. From `systemctl stop` until the last
+`install.sh` the blinds are not in the Home app; on the office Pi that took a few seconds.
 
 `BlindsBoard: X` becomes `Port: /opt/remote-serial-pico/ports/X`, and the
 optional settings lose their `Blinds` prefix (`BlindsBridgePort` is now
@@ -154,7 +158,8 @@ sudo systemctl daemon-reload
 sudo systemctl start blinds-bridge.service
 ```
 
-This move has not been done on a real Pi yet. The same steps worked for the lights.
+This move was done on the office Pi on 2026-12-31, to `facd073`: all 20 blinds were there, the pairing was kept,
+and no blind was sent a command by the move. The way back has not been needed or tried.
 
 ## Pair it with the Home app
 
@@ -226,8 +231,9 @@ a wall switch is not seen.
 ## Web UI
 
 A page on a phone that controls the blinds of one workplace, without the Home app. Each blind has five
-buttons: Up, 75 %, 50 %, 25 % and Down. It is off until you set it up, and has been **tested with simulated blinds only**.
-You can [try it that way](#try-the-web-ui) on your own computer.
+buttons: Up, 75 %, 50 %, 25 % and Down. It is off until you set it up. Up and 50 % work with real blinds from
+a browser on a Mac; the rest and a phone have not been tried yet, see [Test status](#test-status). You can [try it with
+simulated blinds](#try-the-web-ui) on your own computer.
 
 Each workplace has one username and password, shared by whoever works there, and its own list of blinds.
 
@@ -257,8 +263,8 @@ Each workplace has one username and password, shared by whoever works there, and
    sudo ./install.sh doctor
    ```
 4. Make a QR code of the address `https://NAME.local:8444/w/desk-1`, for example with
-   `qrencode -o desk-1.png "https://NAME.local:8444/w/desk-1"`, and put it at the workplace. The code holds
-   only the address, no password.
+   `qrencode -o desk-1.png "https://NAME.local:8444/w/desk-1"` (`sudo apt install qrencode` if the Pi does not have
+   it), and put it at the workplace. The code holds only the address, no password.
 
 How it behaves:
 
@@ -353,8 +359,20 @@ After an install or an update:
 pairing, opening and closing, and the slider moving to the nearest of the five
 positions.
 
-**Real blinds: not tested yet from this repository.** The office Pi still runs the earlier
-version from `remote-serial-pico-v2` PR #3 (2026-12-29). That version moves the real blinds.
+**Real blinds**, on 2026-12-31, with `facd073` on the office Pi:
+
+| Tested | Result |
+| --- | --- |
+| Move from the bridge inside `remote-serial-pico-v2` | All 20 blinds set up, pairing kept, no command sent to a blind |
+| Web page in a browser on a Mac: Up on two blinds, and 50 % | **Works** |
+| Home app on an iPhone after the move | Works without pairing again. The log has 50 % and then Down, a second apart, for the same two blinds. Where the blinds stopped was not noted |
+
+**Still open on the real blinds:**
+
+- 75 % and 25 %, Down from the web page, and the other 18 blinds.
+- Whether the Home app and the web page show the same after a change in one of them.
+- The web page on a phone.
+- A restart of the service, and `RefreshMinutes`.
 
 ## Security
 
