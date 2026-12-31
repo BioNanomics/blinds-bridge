@@ -285,6 +285,8 @@ bash test/try-web-ui.sh
 ```
 
 It shows what each simulated blind does, and tells you what to type to unplug the Pico. Control-C stops everything.
+It starts with three made-up blinds. To try others, list them in `.try-web-ui/blinds.txt`, one `Name: number` per line,
+and start it again.
 
 ## Troubleshooting
 

@@ -24,7 +24,8 @@ button {
 }
 button:disabled, input:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
-#message { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--error-page); color: var(--error); }
+/* Stays in sight when the list is scrolled down. */
+#message { position: sticky; top: .5rem; z-index: 1; margin: 0 0 1rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--error-page); color: var(--error); }
 form { display: grid; gap: 1rem; }
 label { display: grid; gap: .3rem; color: var(--quiet); }
 form input {
@@ -33,9 +34,9 @@ form input {
 }
 form button, .levels [aria-pressed="true"] { background: var(--lit); border-color: var(--lit); color: var(--on-lit); font-weight: 600; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-li { padding: 1rem; border-radius: 1rem; background: var(--card); }
-.name { display: block; }
+li { padding: .75rem 1rem; border-radius: 1rem; background: var(--card); }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .75rem; }
 .sent { color: var(--quiet); }
-#note { color: var(--quiet); font-size: .9375rem; }
-.levels { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 1.3fr; gap: .375rem; margin-top: .75rem; }
-.levels button { padding: 0 .25rem; min-height: 3rem; }
+#note { margin: 0 0 1rem; color: var(--quiet); font-size: .9375rem; }
+.levels { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 1.3fr; gap: .375rem; margin-top: .5rem; }
+.levels button { padding: 0 .25rem; min-height: 2.75rem; }

@@ -24,14 +24,14 @@
     </label>
     <button type="submit">Sign in</button>
   </form>
-  <ul id="blinds" hidden></ul>
   <p id="note" hidden>The blinds do not answer, so this page shows what was last sent. If a blind did not move, look at
     the blind and try again.</p>
+  <ul id="blinds" hidden></ul>
   <noscript>This page needs JavaScript.</noscript>
 </main>
 <template id="blind">
   <li>
-    <strong class="name"></strong><span class="sent"></span>
+    <div class="top"><strong class="name"></strong><span class="sent"></span></div>
     <div class="levels" role="group"></div>
   </li>
 </template>

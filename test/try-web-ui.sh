@@ -5,6 +5,7 @@
 #
 # Asks for a login on the first start. Everything it makes is in .try-web-ui/, which is not
 # in git; delete that folder to start over. Nothing can be reached from another device.
+# The blinds on the page are listed in .try-web-ui/blinds.txt, one "Name: number" per line.
 cd "$(dirname "$0")/.." || exit 1
 umask 077
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
@@ -42,15 +43,21 @@ if ! "$PY" -c 'import pyhap' 2>/dev/null; then
     { python3 -m venv "$TRY/venv" && "$PY" -m pip install -q -r requirements.txt; } || problem "that did not work, see above."
 fi
 mkdir -p "$TRY"
-cat > "$CONFIG" <<TEXT
-Port: $TRY/ports/Blinds_sim
-StateFile: $TRY/blinds-bridge.state
-Blind.Window Left: 1
-Blind.Window Middle: 2
-Blind.Window Right: 3
-WebPort: 8444
-Workplace.desk-1: Window Left, Window Middle, Window Right
-TEXT
+[ -e "$TRY/blinds.txt" ] || printf '%s\n' "Window Left: 1" "Window Middle: 2" "Window Right: 3" > "$TRY/blinds.txt"
+BLINDS=()
+NAMES=
+{
+    echo "Port: $TRY/ports/Blinds_sim"
+    echo "StateFile: $TRY/blinds-bridge.state"
+    echo "WebPort: 8444"
+    while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] || continue
+        echo "Blind.$line"
+        BLINDS+=("${line##*: }=${line%: *}")
+        NAMES="$NAMES${NAMES:+, }${line%: *}"
+    done < "$TRY/blinds.txt"
+    echo "Workplace.desk-1: $NAMES"
+} > "$CONFIG"
 if [ ! -e "$TRY/web-logins.json" ]; then
     echo
     echo "First choose a login for the page. You need it again in a moment."
@@ -66,7 +73,7 @@ fi
 echo
 echo "Starting..."
 rm -f "$TRY/typed"; mkfifo "$TRY/typed"; exec 3<>"$TRY/typed"
-"$PY" test/fake_mni.py --pty "$TRY/ports/Blinds_sim" 1="Window Left" 2="Window Middle" 3="Window Right" <&3 &
+"$PY" test/fake_mni.py --pty "$TRY/ports/Blinds_sim" "${BLINDS[@]}" <&3 &
 PROGRAMS+=($!)
 for _ in $(seq 50); do [ -e "$TRY/ports/Blinds_sim" ] && break; sleep 0.1; done
 [ -e "$TRY/ports/Blinds_sim" ] || problem "the simulated blinds did not start, see above."
